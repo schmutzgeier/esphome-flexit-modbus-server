@@ -13,6 +13,7 @@ static Switch humidity_boost, humidity_boost_enable;
 static Number humidity_trigger_delta{8}, humidity_release_delta{3}, humidity_release_minutes{5},
     humidity_boost_min_minutes{5}, humidity_boost_max_minutes{45}, humidity_boost_cooldown_minutes{15};
 static Number humidity_rise_trigger{0};  // off unless a case turns it on
+static Number humidity_trigger_min{55};
 
 #include "humidity_boost.h"
 
@@ -53,8 +54,8 @@ static void run(uint32_t s) {
 
 static bool boosting() { return hb::state.boost.active; }
 
-// Booted, with `minutes` of baseline at 50 %
-static void start(int minutes) {
+// Booted, with `minutes` of baseline at `level`
+static void start(int minutes, float level = 50) {
   boot();
   hb::state = {};
   window.clear();
@@ -65,8 +66,9 @@ static void start(int minutes) {
   humidity_boost_enable = {true};
   humidity_release_minutes.state = 5;
   humidity_boost_cooldown_minutes.state = 15;
-  humidity.publish_state(50);
+  humidity.publish_state(level);
   humidity_rise_trigger.state = 0;
+  humidity_trigger_min.state = 55;
   run(minutes * 60);
 }
 
@@ -272,6 +274,68 @@ int main() {
   run(6 * 60);
   humidity.publish_state(57);
   run(60);
+  CHECK(boosting());
+
+  // A jump over the trigger delta that stays under the trigger minimum doesn't. It disarms, so creeping past the
+  // minimum later doesn't either, until the humidity has been back down.
+  start(15);
+  humidity_trigger_min.state = 60;
+  humidity.publish_state(59);  // 9 over the baseline
+  run(60);
+  CHECK(!boosting());
+  humidity.publish_state(61);
+  run(60);
+  CHECK(!boosting());
+  humidity.publish_state(50);
+  run(15);
+  humidity.publish_state(61);
+  run(15);
+  CHECK(boosting());
+
+  // The same for the rise: under the trigger delta, a fast rise under the minimum doesn't
+  start(15);
+  humidity_rise_trigger.state = 5;
+  humidity_trigger_min.state = 58;
+  humidity.publish_state(52);
+  run(10 * 60);
+  humidity.publish_state(57);  // 7 over the baseline, up 5 in a minute
+  run(60);
+  CHECK(!boosting());
+  // and with the minimum under it, it does
+  start(15);
+  humidity_rise_trigger.state = 5;
+  humidity_trigger_min.state = 56;
+  humidity.publish_state(52);
+  run(10 * 60);
+  humidity.publish_state(57);
+  run(60);
+  CHECK(boosting());
+
+  // 0 turns the minimum off: a jump that would be under the default 55 % boosts. Baseline 40 %.
+  start(15, 40);
+  humidity.publish_state(50);  // 10 over the baseline, under 55
+  run(15);
+  CHECK(!boosting());
+  humidity.publish_state(40);
+  run(15);
+  humidity_trigger_min.state = 0;
+  humidity.publish_state(50);
+  run(15);
+  CHECK(boosting());
+
+  // Quiet hours disarm too: a shower in them doesn't boost when they end, only the next one does
+  start(15);
+  flexit::controls::quiet = true;
+  humidity.publish_state(70);
+  run(60);
+  CHECK(!boosting());
+  flexit::controls::quiet = false;
+  run(60);
+  CHECK(!boosting());
+  humidity.publish_state(50);
+  run(15);
+  humidity.publish_state(70);
+  run(15);
   CHECK(boosting());
 
   printf("humidity boost test: %s\n", fails ? "FAILED" : "ok");

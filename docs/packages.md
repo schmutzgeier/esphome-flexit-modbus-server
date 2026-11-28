@@ -137,6 +137,11 @@ sensor:
 
 Graph `Humidity Above Baseline` for a few days to pick a trigger delta. After a boost that ran into the
 maximum runtime it waits for humidity to come back down before it boosts again.
+Neither trigger starts a boost while the humidity is under `Humidity Boost Trigger Minimum` (default 55 %), so a
+jump on a dry day doesn't run the unit in max for nothing. **This is on after an update too**: in a dry
+winter a shower that only gets the sensor to 50 % no longer boosts, set it lower (or 0 for off) if that's yours.
+A jump that the minimum or quiet hours keep from boosting waits for the humidity to come back down, like after a
+boost, so it doesn't boost later for a shower that is long over.
 
 A shower right after another one barely moves the humidity above the baseline, which is still up from the
 first. For that there is the rise trigger: it boosts when the humidity has risen that much within the last
@@ -149,6 +154,7 @@ set it, graph `Humidity Rise` for a while first to pick a number.
 | `Humidity Boost Enable` | on | Off means it never starts by itself |
 | `Humidity Boost Trigger Delta` | 8 % | Starts when humidity is this far above the baseline |
 | `Humidity Boost Release Delta` | 3 % | Ends when humidity is back within this of the baseline |
+| `Humidity Boost Trigger Minimum` | 55 % | Neither trigger starts it below this humidity. 0 = off |
 | `Humidity Boost Rise Trigger` | 0 % | Also starts when humidity rises this much within the rise minutes. 0 = off |
 | `Humidity Boost Release Minutes` | 5 min | How long it has to stay there before the boost ends. *Hidden* |
 | `Humidity Boost Min Minutes` | 5 min | Shortest boost |

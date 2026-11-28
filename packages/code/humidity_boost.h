@@ -143,22 +143,34 @@ template<typename Sensor> void tick(Sensor *sensor, bool quiet = true) {
       return;
     if (controls::stopped())
       return;
-    if (quiet && controls::quiet)
-      return;  // quiet_hours.yaml
-    if (delta >= id(humidity_trigger_delta).state) {
-      ESP_LOGI(TAG, "Humidity %.1f%% is %.1f%% above the baseline (%.1f%%)", sensor->state, delta,
-               id(humidity_baseline).state);
-      id(::humidity_boost).turn_on();
-      return;
-    }
-    // Or a fast rise, for when the baseline has followed a humid spell up. Only above the release level, or the
-    // boost would end as soon as it may.
+    // Over the trigger delta, or a fast rise for when the baseline has followed a humid spell up. The rise only
+    // counts above the release level, or the boost would end as soon as it may.
+    const bool over_delta = delta >= id(humidity_trigger_delta).state;
     const float rise_trigger = id(humidity_rise_trigger).state;  // 0 = off
     const auto risen = rise(sensor);
-    if (rise_trigger > 0 && risen.has_value() && *risen >= rise_trigger && delta > release) {
-      ESP_LOGI(TAG, "Humidity %.1f%% rose %.1f%% from %.1f%%", sensor->state, *risen, id(humidity_rise_low).state);
-      id(::humidity_boost).turn_on();
+    const bool fast_rise = rise_trigger > 0 && risen.has_value() && *risen >= rise_trigger && delta > release;
+    if (!over_delta && !fast_rise)
+      return;
+    // Blocked ones disarm, so they wait for the humidity to come down instead of boosting for a shower that is
+    // long over, when quiet hours end or the humidity creeps past the minimum.
+    if (quiet && controls::quiet) {  // quiet_hours.yaml
+      ESP_LOGI(TAG, "Not boosting for %.1f%% in quiet hours", sensor->state);
+      state.boost.armed = false;
+      return;
     }
+    // Not humid enough to bother, however much it jumped. A dry winter day going from 30 to 40 % isn't a shower.
+    if (sensor->state < id(humidity_trigger_min).state) {
+      ESP_LOGI(TAG, "Not boosting, humidity %.1f%% is under the minimum (%.0f%%)", sensor->state,
+               id(humidity_trigger_min).state);
+      state.boost.armed = false;
+      return;
+    }
+    if (over_delta)
+      ESP_LOGI(TAG, "Humidity %.1f%% is %.1f%% above the baseline (%.1f%%)", sensor->state, delta,
+               id(humidity_baseline).state);
+    else
+      ESP_LOGI(TAG, "Humidity %.1f%% rose %.1f%% from %.1f%%", sensor->state, *risen, id(humidity_rise_low).state);
+    id(::humidity_boost).turn_on();
     return;
   }
 

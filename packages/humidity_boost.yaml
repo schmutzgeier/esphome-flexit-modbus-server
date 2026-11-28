@@ -34,6 +34,11 @@ packages:
     file: parts/config_number.yaml
     vars: {id: humidity_rise_trigger, name: Humidity Boost Rise Trigger, unit: "%", icon: "mdi:trending-up",
            min: 0, max: 30, step: 0.5, initial: 0}
+  # Neither starts it unless the humidity is at least this, 0 = off
+  humidity_trigger_min: !include
+    file: parts/config_number.yaml
+    vars: {id: humidity_trigger_min, name: Humidity Boost Trigger Minimum, unit: "%", icon: "mdi:water-percent",
+           min: 0, max: 100, step: 1, initial: 55}
   humidity_release_minutes: !include
     file: parts/config_number.yaml
     vars: {id: humidity_release_minutes, name: Humidity Boost Release Minutes, unit: min, min: 1, max: 30,
