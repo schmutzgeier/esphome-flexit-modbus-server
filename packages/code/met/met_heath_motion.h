@@ -3,10 +3,10 @@
 // it each with its own script, so they take one slot and two places. The picture is complete without them, see
 // heath_drawn() and sea_px().
 //   the streaks: a copy stretched four times across, so the noise's peaks are dashes along the wind. Its level, how
-//     much of the field shows, swings between the wind and its gusts, and it scrolls the way the wind blows, the
-//     faster the harder it blows.
+//     much of the field shows, swings between the wind and its gusts, and it scrolls toward the shore, to the right
+//     of the bay whichever way the wind blows, the faster the harder it blows.
 //   the crests: a copy over the bay, stretched across by the swell, taller by the height of the waves. Its rows
-//     brighten and fade one after another, rolling toward the shore, and it creeps along the wind. More shows the
+//     brighten and fade one after another, and it runs in toward the shore at the bay's right. More shows the
 //     rougher the sea, and the whole of it heaves a pixel.
 #pragma once
 #include "met_heath.h"
@@ -37,7 +37,7 @@ inline std::string heath_streaks(const Scene &s) {
   float wind = s.at.wind, gust = std::max(s.at.gust, wind * 1.3f);
   int sx = 400, sy = 45, lo = 76 + 2 * h.nstreaks - 6 * (h.bft >= 7),
       hi = lo + 8 + (int) std::min(12.0f, (gust - wind) * 2);
-  float v = h.wind_dir * (4 + 1.6f * wind) / (sx / 100.0f);
+  float v = (4 + 1.6f * wind) / (sx / 100.0f);  // toward the shore
   return "glide w " + num(STREAK_W / (sx / 100)) + "; glide h " + num(STREAK_H * 100 / sy) + "; glide size_x " +
          num(sx) + "; glide size_y " + num(sy) + "\npivot 0, 0\nblend screen\nscroll " + overlay::decimal(v) +
          ", 0\nlevel := " + num(lo) + " + noise(ms, 5000, " + num(hi - lo) +
@@ -95,7 +95,7 @@ inline std::string heath_crests(const Scene &s) {
   const Heath &h = s.heath;
   int a = heath_wave_px(s), sx = 300 + (int) (100 * h.swell), sy = std::clamp(35 + 10 * a, 35, 100), bw;
   std::string shape = heath_sea_shape(sx, sy, bw);
-  float vx = h.wind_dir * (0.3f + 0.25f * h.bft), vy = 0.15f + 0.04f * h.bft;
+  float vx = 0.3f + 0.25f * h.bft, vy = 0;  // in toward the shore, at the bay's right
   int base = 40 + std::min(30, a * 6) + 3 * std::max(0, h.bft - 5), level = 85 + h.look.crest / 10 + h.look.cap / 10;
   int roll = std::clamp(9 - h.bft, 3, 8);  // ms per degree of the rows' brightening, the harder the quicker
   int heave = 1500 + 300 * (10 - std::min(h.bft, 9));
