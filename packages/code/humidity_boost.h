@@ -183,11 +183,12 @@ template<typename Sensor> void tick(Sensor *sensor, bool quiet = true) {
       state.boost.armed = false;
       return;
     }
-    if (over_delta)
+    if (over_delta) {
       ESP_LOGI(TAG, "Humidity %.1f%% is %.1f%% above the baseline (%.1f%%)", sensor->state, delta,
                id(humidity_baseline).state);
-    else
+    } else {
       ESP_LOGI(TAG, "Humidity %.1f%% rose %.1f%% from %.1f%%", sensor->state, *risen, id(humidity_rise_low).state);
+    }
     id(::humidity_boost).turn_on();
     return;
   }

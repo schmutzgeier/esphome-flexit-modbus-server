@@ -24,9 +24,10 @@ struct Hour {     // one hour of the forecast, for the overlay
   uint32_t time;  // UTC
   float temp;
   Icon icon;
-  float wind;         // m/s
-  int16_t wind_from;  // degrees
-  float gust;         // m/s, 0 if the forecast doesn't say
+  // Defaults, so the firmware's sim, which fills in only the fields above, builds without warnings
+  float wind = 0;         // m/s
+  int16_t wind_from = 0;  // degrees
+  float gust = 0;         // m/s, 0 if the forecast doesn't say
 };
 
 inline constexpr int HOURS = 18;

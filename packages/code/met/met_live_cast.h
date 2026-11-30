@@ -83,7 +83,8 @@ inline const Act ACTS[] = {
      [](const Scene &s) { return s.at.xmas && s.at.dark && s.ground == G_CITY && s.nlights; }},
     {"Christmas Eve", DAY, 0, {2, 2, 700}, xmas,
      [](const Scene &s) { return s.at.xmas && s.at.dark && s.ground != G_CITY && s.nlights; }},
-    {"New Year's Eve", DAY, L_FIREWORKS, {1, 4, 3400}, new_year,
+    // 3300: the sim measures 3074 (the 2786-byte sheet and four copies), and the forecast leaves 3316
+    {"New Year's Eve", DAY, L_FIREWORKS, {1, 4, 3300}, new_year,
      [](const Scene &s) { return s.at.newyear && s.at.dark; }},
     {"Sankthans", DAY, L_BONFIRE, {3, 7, 3400}, sankthans,
      [](const Scene &s) { return s.at.midsummer && s.fire.x >= 0; }},

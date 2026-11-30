@@ -13,6 +13,9 @@ fi
 
 # The log has \r progress lines and colour codes, strip both before matching.
 all=$(tr '\r' '\n' < "$log" | sed 's/\x1b\[[0-9;]*[mK]//g' | grep -E ':[0-9]+:[0-9]+: warning:' || true)
+# Not ours: ESPHome writes a template datetime's initial_value into main.cpp as a designated ESPTime{...}, and
+# GCC 10 (ESP8266) warns about the fields it leaves out. Newer GCCs don't.
+all=$(grep -vE "main\.cpp:[0-9]+:[0-9]+: warning: missing initializer for member 'esphome::ESPTime::" <<< "$all" || true)
 # Ours: the components, YAML lambdas, and the package code ESPHome copies into the build's src/ (not its own
 # src/esphome/). That's src/... on Arduino and ../src/... on ESP-IDF, whose own sources have absolute paths.
 warnings=$({

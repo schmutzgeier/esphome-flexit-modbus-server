@@ -373,7 +373,7 @@ static void make_land(Land &land) {
 
 // The landscape's colour for each slot: night to day with the light, by season, then the sky's haze on the
 // mountain, the low sun's glow, how overcast and wet it is, and the fog
-static void colours(Scene &s, const Now &n, const Day &d) {
+static void colours(Scene &s, const Now &n) {
   using namespace art;
   Heath &h = s.heath;
   int seasonal[SLOTS];
@@ -598,7 +598,7 @@ void heath_ground(Scene &s, const Now &n, uint32_t seed) {
     for (int i = 1; i < 7; i++)
       s.bolt_y[i] = (int16_t) (s.bolt_y[0] + i * step);
   }
-  colours(s, n, d);
+  colours(s, n);
   fog_edges(s, n, seed);
   bay(s, n, d);
   people(s, n, d);
