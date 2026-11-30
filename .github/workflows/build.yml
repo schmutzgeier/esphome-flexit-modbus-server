@@ -58,7 +58,7 @@ jobs:
         run: make -C tests MODBUS=$GITHUB_WORKSPACE/modbus-library
 
   # The panel firmware's tests, esp_test too, against the panel code here, at the firmware commit in
-  # packages/code/panel/proto.lock
+  # packages/code/panel/proto.lock. From the schmutzgeier fork, which has the tests for this branch's landscapes.
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -77,7 +77,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          repository: MSkjel/flexit-ci600-firmware
+          repository: schmutzgeier/flexit-ci600-firmware
           ref: ${{ steps.lock.outputs.sha }}
           path: firmware
           fetch-depth: 0  # the tags, for the version
