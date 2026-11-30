@@ -140,8 +140,9 @@ maximum runtime it waits for humidity to come back down before it boosts again.
 Neither trigger starts a boost while the humidity is under `Humidity Boost Trigger Minimum` (default 55 %), so a
 jump on a dry day doesn't run the unit in max for nothing. **This is on after an update too**: in a dry
 winter a shower that only gets the sensor to 50 % no longer boosts, set it lower (or 0 for off) if that's yours.
-A jump that the minimum or quiet hours keep from boosting waits for the humidity to come back down, like after a
-boost, so it doesn't boost later for a shower that is long over.
+A shower passes the trigger delta well under the minimum on its way up, so a jump under the minimum still boosts if
+the humidity gets past the minimum within 5 minutes. If it doesn't, or quiet hours keep it from boosting, it waits for
+the humidity to come back down, like after a boost, so it doesn't boost later for a shower that is long over.
 
 A shower right after another one barely moves the humidity above the baseline, which is still up from the
 first. For that there is the rise trigger: it boosts when the humidity has risen that much within the last

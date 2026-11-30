@@ -276,12 +276,22 @@ int main() {
   run(60);
   CHECK(boosting());
 
-  // A jump over the trigger delta that stays under the trigger minimum doesn't. It disarms, so creeping past the
-  // minimum later doesn't either, until the humidity has been back down.
+  // A jump over the trigger delta that stays under the trigger minimum doesn't, but it stays armed for a few minutes:
+  // getting past the minimum in that time does
   start(15);
   humidity_trigger_min.state = 60;
   humidity.publish_state(59);  // 9 over the baseline
+  run(4 * 60);
+  CHECK(!boosting());
+  humidity.publish_state(61);
   run(60);
+  CHECK(boosting());
+
+  // Staying under it longer disarms, so creeping past the minimum later doesn't, until the humidity has been back down
+  start(15);
+  humidity_trigger_min.state = 60;
+  humidity.publish_state(59);
+  run(6 * 60);
   CHECK(!boosting());
   humidity.publish_state(61);
   run(60);
@@ -290,6 +300,28 @@ int main() {
   run(15);
   humidity.publish_state(61);
   run(15);
+  CHECK(boosting());
+
+  // Dropping back under the trigger delta starts the wait over
+  start(15);
+  humidity_trigger_min.state = 60;
+  humidity.publish_state(59);
+  run(4 * 60);
+  humidity.publish_state(56);  // 6 over, armed still but no trigger
+  run(60);
+  humidity.publish_state(59);
+  run(4 * 60);
+  humidity.publish_state(61);
+  run(15);
+  CHECK(boosting());
+
+  // A shower passes the trigger delta well under the minimum on the way up (11-28: 41 % at 7 over, 60 % 30 s later)
+  start(15, 34);
+  humidity.publish_state(43);  // 9 over
+  run(10);
+  CHECK(!boosting());
+  humidity.publish_state(60);
+  run(10);
   CHECK(boosting());
 
   // The same for the rise: under the trigger delta, a fast rise under the minimum doesn't
@@ -316,10 +348,7 @@ int main() {
   humidity.publish_state(50);  // 10 over the baseline, under 55
   run(15);
   CHECK(!boosting());
-  humidity.publish_state(40);
-  run(15);
   humidity_trigger_min.state = 0;
-  humidity.publish_state(50);
   run(15);
   CHECK(boosting());
 

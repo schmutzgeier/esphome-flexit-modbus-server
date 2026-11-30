@@ -14,12 +14,17 @@ inline struct State {
   controls::Boost boost{"humidity boost", TAG};
   uint32_t end_ms = 0;                  // 0 until the first boost has ended, so there is no cooldown before that
   uint32_t below_release_since_ms = 0;  // when the humidity got back under the release level, 0 if it hasn't yet
+  uint32_t under_min_since_ms = 0;      // when a trigger was first held back by the minimum, 0 if it isn't
   int baseline_samples = 0;             // how many samples the baseline has so far
   int rise_samples = 0;                 // how many readings in a row the rise window has, since the last gap
   bool rise_ready = false;              // the rise window is full of readings
 } state;
 
 inline uint32_t minutes(float m) { return (uint32_t) (m * 60000.0f); }
+
+// How long a trigger under the minimum stays armed. A shower passes the trigger delta well under the minimum on its
+// way up and gets there within a few minutes (30 s to 2.5 min seen), a dry-day jump stays under it.
+static constexpr float UNDER_MIN_MINUTES = 5;
 
 // switch turned on, by hand or by tick(). mode: what it asks the arbiter for, 3 = max
 inline void start(int mode = flexit_modbus_server::MODE_MAX) {
@@ -32,6 +37,7 @@ inline void start(int mode = flexit_modbus_server::MODE_MAX) {
   }
   state.boost.armed = false;
   state.below_release_since_ms = 0;
+  state.under_min_since_ms = 0;
   ESP_LOGI(TAG, "Boost on");
   state.boost.start(mode);
   id(::humidity_boost).publish_state(true);
@@ -149,19 +155,31 @@ template<typename Sensor> void tick(Sensor *sensor, bool quiet = true) {
     const float rise_trigger = id(humidity_rise_trigger).state;  // 0 = off
     const auto risen = rise(sensor);
     const bool fast_rise = rise_trigger > 0 && risen.has_value() && *risen >= rise_trigger && delta > release;
-    if (!over_delta && !fast_rise)
-      return;
-    // Blocked ones disarm, so they wait for the humidity to come down instead of boosting for a shower that is
-    // long over, when quiet hours end or the humidity creeps past the minimum.
-    if (quiet && controls::quiet) {  // quiet_hours.yaml
-      ESP_LOGI(TAG, "Not boosting for %.1f%% in quiet hours", sensor->state);
-      state.boost.armed = false;
+    if (!over_delta && !fast_rise) {
+      state.under_min_since_ms = 0;
       return;
     }
     // Not humid enough to bother, however much it jumped. A dry winter day going from 30 to 40 % isn't a shower.
-    if (sensor->state < id(humidity_trigger_min).state) {
-      ESP_LOGI(TAG, "Not boosting, humidity %.1f%% is under the minimum (%.0f%%)", sensor->state,
-               id(humidity_trigger_min).state);
+    // A shower passes the trigger delta well under the minimum on its way up, so it gets a few minutes to get there.
+    // After that it disarms, so creeping past the minimum much later doesn't boost for something long over.
+    const float trigger_min = id(humidity_trigger_min).state;
+    if (sensor->state < trigger_min) {
+      if (state.under_min_since_ms == 0) {
+        ESP_LOGI(TAG, "Humidity %.1f%% is under the minimum (%.0f%%), waiting for it to get there", sensor->state,
+                 trigger_min);
+        state.under_min_since_ms = now;
+      } else if (now - state.under_min_since_ms >= minutes(UNDER_MIN_MINUTES)) {
+        ESP_LOGI(TAG, "Not boosting, humidity %.1f%% stayed under the minimum (%.0f%%)", sensor->state, trigger_min);
+        state.under_min_since_ms = 0;
+        state.boost.armed = false;
+      }
+      return;
+    }
+    state.under_min_since_ms = 0;
+    // Blocked by quiet hours disarms, so it waits for the humidity to come down instead of boosting for a shower that
+    // is long over when they end.
+    if (quiet && controls::quiet) {  // quiet_hours.yaml
+      ESP_LOGI(TAG, "Not boosting for %.1f%% in quiet hours", sensor->state);
       state.boost.armed = false;
       return;
     }
